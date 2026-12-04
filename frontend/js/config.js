@@ -5,7 +5,7 @@
  * ------------------------------------------------------------------ */
 window.APP_CONFIG = {
   // Deployed contract address (Sepolia, or a local chain while testing)
-  CONTRACT_ADDRESS: "0x656Ca9281EcC4ab847a8Aa3Ee761c6bC871e9AE9",
+CONTRACT_ADDRESS: "0x6084db70d2d4d516A72b208C82C36A3d24f00f21",
 
   // Chain the contract lives on. Sepolia = 11155111 (0xaa36a7)
   CHAIN_ID: 11155111,
@@ -17,7 +17,7 @@ window.APP_CONFIG = {
 
   // Block the contract was deployed in (from Etherscan). Event history is
   // read from here onward; leave 0 if unsure.
-  DEPLOY_BLOCK: 12191060,
+DEPLOY_BLOCK: 12204450,
 
   // Human-readable ABI (ethers v6 format). Only these calls are used.
   ABI: [

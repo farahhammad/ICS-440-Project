@@ -5,7 +5,7 @@
  * ------------------------------------------------------------------ */
 window.APP_CONFIG = {
   // Deployed contract address (Sepolia, or a local chain while testing)
-CONTRACT_ADDRESS: "0x6084db70d2d4d516A72b208C82C36A3d24f00f21",
+  CONTRACT_ADDRESS: "0x6084db70d2d4d516A72b208C82C36A3d24f00f21",
 
   // Chain the contract lives on. Sepolia = 11155111 (0xaa36a7)
   CHAIN_ID: 11155111,
@@ -17,7 +17,16 @@ CONTRACT_ADDRESS: "0x6084db70d2d4d516A72b208C82C36A3d24f00f21",
 
   // Block the contract was deployed in (from Etherscan). Event history is
   // read from here onward; leave 0 if unsure.
-DEPLOY_BLOCK: 12204450,
+  DEPLOY_BLOCK: 12204450,
+
+  // Endpoints used to read event history (tried in order). Many free RPCs cap
+  // eth_getLogs ranges or drop old logs, so history is read in chunks.
+  LOGS_RPCS: [
+    "https://sepolia.gateway.tenderly.co",
+    "https://rpc.sepolia.ethpandaops.io",
+    "https://ethereum-sepolia-rpc.publicnode.com"
+  ],
+  LOGS_CHUNK: 20000,
 
   // Human-readable ABI (ethers v6 format). Only these calls are used.
   ABI: [
@@ -53,7 +62,7 @@ DEPLOY_BLOCK: 12204450,
     "Cybersecurity"
   ],
 
-  /* Credential IDs are short readable strings, e.g. "7fa21c9e-2026-4K9QX2".
+  /* Credential IDs are short readable strings, e.g. "9b82c27e-2026-4K9QX2".
    * The QR code holds only this ID. */
   newCredentialId({ instCode, gradDate }) {
     const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint8Array(6));

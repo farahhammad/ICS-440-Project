@@ -92,7 +92,7 @@ window.Chain = (() => {
     const c = new ethers.Contract(C.CONTRACT_ADDRESS, C.ABI, s);
     const tx = await c.issueCredential(id, hash, holder, signature);
     onStep("mine", tx.hash);
-    const rcpt = await tx.wait();
+    const rcpt = await tx.wait(); logCache = null;
     return { signature, txHash: tx.hash, block: rcpt.blockNumber };
   }
 
@@ -102,7 +102,7 @@ window.Chain = (() => {
     const c = new ethers.Contract(C.CONTRACT_ADDRESS, C.ABI, s);
     const tx = await c.revokeCredential(id);
     onStep("sent", tx.hash);
-    const rcpt = await tx.wait();
+    const rcpt = await tx.wait(); logCache = null;
     return { txHash: tx.hash, block: rcpt.blockNumber };
   }
 
@@ -137,14 +137,37 @@ window.Chain = (() => {
   }
 
   // Events carry no indexed fields, so read them all and match by ID.
+  // Public RPCs limit eth_getLogs (block range caps, pruned old logs), so try
+  // each LOGS_RPCS endpoint in turn and read in chunks of LOGS_CHUNK blocks.
+  let logCache = null;
+  async function logsFrom(url) {
+    const p = new ethers.JsonRpcProvider(url, C.CHAIN_ID, { staticNetwork: true });
+    const latest = await p.getBlockNumber();
+    const step = C.LOGS_CHUNK || 20000, logs = [];
+    for (let from = C.DEPLOY_BLOCK; from <= latest; from += step) {
+      const to = Math.min(from + step - 1, latest);
+      logs.push(...await p.getLogs({ address: C.CONTRACT_ADDRESS, fromBlock: from, toBlock: to }));
+    }
+    return logs;
+  }
   async function allEvents() {
-    const [iss, rev] = await Promise.all([
-      readContract.queryFilter("CredentialIssued", C.DEPLOY_BLOCK),
-      readContract.queryFilter("CredentialRevoked", C.DEPLOY_BLOCK)
-    ]);
-    let req = [];
-    try { req = await readContract.queryFilter("VerificationRequested", C.DEPLOY_BLOCK); } catch {}
-    return { iss, rev, req };
+    if (logCache && Date.now() - logCache.at < 15000) return logCache.ev;
+    let logs, lastErr;
+    for (const url of (C.LOGS_RPCS || [C.READ_RPC])) {
+      try { logs = await logsFrom(url); break; } catch (e) { lastErr = e; console.warn("getLogs failed on", url, e); }
+    }
+    if (!logs) throw lastErr;
+    const ev = { iss: [], rev: [], req: [] };
+    for (const l of logs) {
+      let parsed; try { parsed = readContract.interface.parseLog(l); } catch { continue; }
+      if (!parsed) continue;
+      const e = { args: parsed.args, transactionHash: l.transactionHash, blockNumber: l.blockNumber };
+      if (parsed.name === "CredentialIssued") ev.iss.push(e);
+      else if (parsed.name === "CredentialRevoked") ev.rev.push(e);
+      else if (parsed.name === "VerificationRequested") ev.req.push(e);
+    }
+    logCache = { at: Date.now(), ev };
+    return ev;
   }
 
   async function history(id) {
@@ -175,7 +198,7 @@ window.Chain = (() => {
     const c = new ethers.Contract(C.CONTRACT_ADDRESS, C.ABI, s);
     const tx = await c.requestVerification(id, { value: await fee() });
     onStep("sent", tx.hash);
-    const rcpt = await tx.wait();
+    const rcpt = await tx.wait(); logCache = null;
     return { txHash: tx.hash, block: rcpt.blockNumber };
   }
   async function setFee(eth) {
